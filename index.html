@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gastos cuenta común</title>
+  <meta name="description" content="Registro rápido de gastos de la cuenta común, sin conexión.">
+  <meta name="theme-color" content="#15803d">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Gastos">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Gastos cuenta común</h1>
+  </header>
+
+  <div id="avisos">
+    <div id="aviso-ios" class="aviso" hidden>
+      <strong>Instala la app para no perder datos.</strong>
+      En Safari pulsa <b>Compartir</b> → <b>«Añadir a pantalla de inicio»</b> y ábrela desde el icono.
+      Sin instalar, iOS puede borrar los datos tras unos días sin uso.
+    </div>
+    <div id="aviso-copia" class="aviso" hidden>
+      <span id="aviso-copia-texto"></span>
+      <button type="button" class="btn-link" data-accion="copia">Hacer copia ahora</button>
+    </div>
+  </div>
+
+  <main>
+    <!-- ALTA -->
+    <section id="vista-alta" class="vista activa" aria-label="Nuevo gasto">
+      <form id="form-alta" autocomplete="off" novalidate>
+        <label class="campo">
+          <span>Importe (€)</span>
+          <input id="importe" name="importe" type="text" inputmode="decimal" enterkeyhint="next"
+                 placeholder="0,00" required>
+        </label>
+        <label class="campo">
+          <span>Concepto</span>
+          <div class="fila-concepto">
+            <input id="concepto" name="concepto" type="text" enterkeyhint="done"
+                   placeholder="Supermercado, luz…" autocapitalize="sentences" required>
+            <button id="btn-dictar" type="button" class="btn-icono" hidden aria-label="Dictar concepto">🎤</button>
+          </div>
+        </label>
+        <label class="campo">
+          <span>Fecha</span>
+          <input id="fecha" name="fecha" type="date" required>
+        </label>
+        <p id="error-alta" class="error" role="alert"></p>
+        <button type="submit" class="btn-principal">Guardar</button>
+      </form>
+
+      <h2 class="subtitulo">Últimos gastos</h2>
+      <ul id="lista-ultimos" class="lista"></ul>
+    </section>
+
+    <!-- LISTADO -->
+    <section id="vista-lista" class="vista" aria-label="Listado">
+      <div class="barra-mes">
+        <select id="sel-mes" aria-label="Mes"></select>
+        <div class="total"><span>Total</span> <strong id="total-periodo">0,00 €</strong></div>
+      </div>
+      <button type="button" class="btn-secundario" data-accion="excel">Exportar a Excel</button>
+      <ul id="lista-mes" class="lista"></ul>
+      <p id="vacio-mes" class="vacio" hidden>No hay gastos en este periodo.</p>
+    </section>
+
+    <!-- AJUSTES -->
+    <section id="vista-ajustes" class="vista" aria-label="Ajustes">
+      <div class="tarjeta">
+        <h2>Datos</h2>
+        <dl class="estado">
+          <dt>Gastos guardados</dt><dd id="st-num">–</dd>
+          <dt>Almacenamiento persistente</dt><dd id="st-persist">–</dd>
+          <dt>Última copia de seguridad</dt><dd id="st-copia">Nunca</dd>
+        </dl>
+        <button type="button" class="btn-secundario" data-accion="persist" id="btn-persist" hidden>Pedir almacenamiento persistente</button>
+      </div>
+      <div class="tarjeta">
+        <h2>Copia de seguridad</h2>
+        <p class="ayuda">Descarga un archivo <code>.json</code> con todos los gastos. Guárdalo en la nube o envíatelo por correo. Para pasar los datos a otro móvil, usa «Restaurar» allí.</p>
+        <button type="button" class="btn-principal" data-accion="copia">Copia de seguridad</button>
+        <button type="button" class="btn-secundario" data-accion="restaurar">Restaurar</button>
+        <input id="input-restaurar" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div class="tarjeta">
+        <h2>Instalar</h2>
+        <p class="ayuda"><b>iPhone:</b> en Safari, Compartir → «Añadir a pantalla de inicio».<br>
+        <b>Android:</b> en Chrome, menú ⋮ → «Instalar aplicación» o «Añadir a pantalla de inicio».</p>
+        <p class="ayuda" id="st-version"></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Secciones">
+    <button type="button" data-vista="vista-alta" class="activa"><span aria-hidden="true">＋</span>Añadir</button>
+    <button type="button" data-vista="vista-lista"><span aria-hidden="true">☰</span>Gastos</button>
+    <button type="button" data-vista="vista-ajustes"><span aria-hidden="true">⚙</span>Ajustes</button>
+  </nav>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="xlsx.full.min.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
