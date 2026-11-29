@@ -2,7 +2,7 @@
 /* Gastos cuenta común — PWA sin dependencias (salvo SheetJS local para el .xlsx).
  * Los datos viven en IndexedDB del propio móvil. */
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const DB_NAME = 'gastos-cuenta-comun';
 const DB_VERSION = 1;
 const DIAS_AVISO_COPIA = 30;
@@ -492,17 +492,48 @@ async function iniciar() {
     $('#error-alta').textContent = 'No se puede abrir la base de datos: ' + ex.message;
   }
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch((ex) => console.warn('SW no registrado', ex));
-  }
+  const reg = await registrarSW();
 
-  // Si la app vuelve a primer plano otro día, la fecha por defecto pasa a ser hoy.
+  // Al volver a primer plano: la fecha por defecto pasa a ser hoy y se busca versión nueva.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       const f = $('#fecha');
-      if (!$('#importe').value && !$('#concepto').value) f.value = hoyISO();
+      if (!$('#importe').value && !$('#concepto').value && !editandoId) f.value = hoyISO();
+      if (reg) reg.update().catch(() => {});
     }
   });
 }
+
+// ---------- Actualizaciones ----------
+/* Flujo: el SW nuevo se descarga en segundo plano y queda «en espera».
+ * Se muestra el aviso; al pulsar «Actualizar» se activa y la página se recarga.
+ * Si no se pulsa, la versión nueva entra igualmente la próxima vez que se abra la app en frío. */
+async function registrarSW() {
+  if (!('serviceWorker' in navigator)) return null;
+  let reg;
+  try { reg = await navigator.serviceWorker.register('sw.js'); }
+  catch (ex) { console.warn('SW no registrado', ex); return null; }
+
+  const avisar = () => { if (reg.waiting && navigator.serviceWorker.controller) $('#aviso-actualizacion').hidden = false; };
+  avisar();
+  reg.addEventListener('updatefound', () => {
+    const nuevo = reg.installing;
+    if (nuevo) nuevo.addEventListener('statechange', () => { if (nuevo.state === 'installed') avisar(); });
+  });
+
+  let recargando = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (pidioActualizar && !recargando) { recargando = true; location.reload(); }
+  });
+  $('#btn-actualizar').addEventListener('click', () => {
+    const aMedias = $('#importe').value || $('#concepto').value || editandoId;
+    if (aMedias && !confirm('Tienes un gasto a medio escribir y se perderá. ¿Actualizar igualmente?')) return;
+    if (!reg.waiting) { location.reload(); return; }
+    pidioActualizar = true;
+    reg.waiting.postMessage('ACTUALIZAR');
+  });
+  return reg;
+}
+let pidioActualizar = false;
 
 iniciar();

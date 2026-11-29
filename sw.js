@@ -1,6 +1,6 @@
 // Service worker: cachea toda la app para uso sin conexión.
 // Al cambiar cualquier archivo, sube VERSION para que los móviles se actualicen.
-const VERSION = 'v1.1.0';
+const VERSION = 'v1.2.0';
 const CACHE = 'gastos-' + VERSION;
 const ARCHIVOS = [
   './',
@@ -16,7 +16,12 @@ const ARCHIVOS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  // No se activa sola: espera a que el usuario pulse «Actualizar» (o a que cierre la app del todo).
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: 'reload' })))));
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data === 'ACTUALIZAR') self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {
