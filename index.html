@@ -36,6 +36,7 @@
   <main>
     <!-- ALTA -->
     <section id="vista-alta" class="vista activa" aria-label="Nuevo gasto">
+      <p id="aviso-edicion" class="aviso" hidden>Editando un gasto. Cambia lo que quieras y pulsa «Guardar cambios».</p>
       <form id="form-alta" autocomplete="off" novalidate>
         <label class="campo">
           <span>Importe (€)</span>
@@ -55,7 +56,8 @@
           <input id="fecha" name="fecha" type="date" required>
         </label>
         <p id="error-alta" class="error" role="alert"></p>
-        <button type="submit" class="btn-principal">Guardar</button>
+        <button type="submit" class="btn-principal" id="btn-guardar">Guardar</button>
+        <button type="button" class="btn-secundario" id="btn-cancelar-edicion" hidden>Cancelar</button>
       </form>
 
       <h2 class="subtitulo">Últimos gastos</h2>

@@ -123,6 +123,11 @@ button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparen
   border: 1px solid transparent; background: transparent; color: var(--muted);
   font-size: 1rem;
 }
+.btn-editar {
+  min-width: 44px; min-height: 44px; border-radius: 10px;
+  border: 0; background: transparent; color: var(--muted); font-size: 1.1rem;
+}
+.lista li.editando { background: var(--warn-bg); }
 .btn-borrar.confirmar { background: var(--danger); color: #fff; padding: 0 10px; font-weight: 650; font-size: .9rem; }
 .vacio { color: var(--muted); text-align: center; margin-top: 24px; }
 

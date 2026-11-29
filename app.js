@@ -2,7 +2,7 @@
 /* Gastos cuenta común — PWA sin dependencias (salvo SheetJS local para el .xlsx).
  * Los datos viven en IndexedDB del propio móvil. */
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const DB_NAME = 'gastos-cuenta-comun';
 const DB_VERSION = 1;
 const DIAS_AVISO_COPIA = 30;
@@ -143,15 +143,19 @@ function prepararAlta() {
     if (!concepto) { err.textContent = 'Escribe un concepto.'; con.focus(); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { err.textContent = 'Fecha no válida.'; fec.focus(); return; }
 
-    const gasto = { id: uuid(), importe, concepto, fecha, creado: Date.now() };
+    const original = editandoId && gastos.find((g) => g.id === editandoId);
+    const gasto = original
+      ? { ...original, importe, concepto, fecha } // mismo id y fecha de creación
+      : { id: uuid(), importe, concepto, fecha, creado: Date.now() };
     const boton = form.querySelector('button[type=submit]');
     boton.disabled = true;
     try {
       await db.guardar(gasto); // resuelve sólo tras confirmarse la escritura
+      gastos = gastos.filter((g) => g.id !== gasto.id);
       gastos.push(gasto); gastos.sort(ordenar);
-      imp.value = ''; con.value = ''; fec.value = hoyISO();
+      salirEdicion();
       imp.focus();
-      toast('Guardado ✓');
+      toast(original ? 'Cambios guardados ✓' : 'Guardado ✓');
       pintarTodo();
     } catch (ex) {
       err.textContent = 'No se pudo guardar: ' + (ex && ex.message || ex);
@@ -159,6 +163,42 @@ function prepararAlta() {
       boton.disabled = false;
     }
   });
+}
+
+// ---------- Edición ----------
+let editandoId = null;
+
+function iniciarEdicion(id) {
+  const g = gastos.find((x) => x.id === id);
+  if (!g) return;
+  editandoId = id;
+  $('#importe').value = g.importe.toFixed(2).replace('.', ',');
+  $('#concepto').value = g.concepto;
+  $('#fecha').value = g.fecha;
+  $('#error-alta').textContent = '';
+  $('#btn-guardar').textContent = 'Guardar cambios';
+  $('#btn-cancelar-edicion').hidden = false;
+  $('#aviso-edicion').hidden = false;
+  irAVista('vista-alta');
+  pintarTodo();
+  $('#importe').focus();
+}
+
+function salirEdicion() {
+  editandoId = null;
+  $('#importe').value = ''; $('#concepto').value = ''; $('#fecha').value = hoyISO();
+  $('#error-alta').textContent = '';
+  $('#btn-guardar').textContent = 'Guardar';
+  $('#btn-cancelar-edicion').hidden = true;
+  $('#aviso-edicion').hidden = true;
+}
+
+function prepararEdicion() {
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.btn-editar');
+    if (b) iniciarEdicion(b.dataset.id);
+  });
+  $('#btn-cancelar-edicion').addEventListener('click', () => { salirEdicion(); pintarTodo(); });
 }
 
 // ---------- Dictado ----------
@@ -204,7 +244,9 @@ function gastosDelPeriodo() {
 function itemGasto(g) {
   const li = document.createElement('li');
   li.innerHTML = `<div class="info"><div class="concepto"></div><div class="fecha"></div></div>
-    <div class="importe"></div><button type="button" class="btn-borrar" aria-label="Borrar">🗑</button>`;
+    <div class="importe"></div><button type="button" class="btn-editar" aria-label="Editar">✎</button><button type="button" class="btn-borrar" aria-label="Borrar">🗑</button>`;
+  li.querySelector('.btn-editar').dataset.id = g.id;
+  if (g.id === editandoId) li.classList.add('editando');
   li.querySelector('.concepto').textContent = g.concepto;
   li.querySelector('.fecha').textContent = fechaCorta(g.fecha);
   li.querySelector('.importe').textContent = fmtEuro.format(g.importe);
@@ -253,6 +295,7 @@ function prepararBorrado() {
     try {
       await db.borrar(b.dataset.id);
       gastos = gastos.filter((g) => g.id !== b.dataset.id);
+      if (editandoId === b.dataset.id) salirEdicion();
       pintarTodo();
       toast('Borrado');
     } catch (ex) { toast('No se pudo borrar: ' + ex.message, 3000); }
@@ -400,13 +443,15 @@ function pintarAvisoCopia() {
 }
 
 // ---------- Navegación y acciones ----------
+function irAVista(id) {
+  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('activa', x.dataset.vista === id));
+  document.querySelectorAll('.vista').forEach((v) => v.classList.toggle('activa', v.id === id));
+  if (id === 'vista-ajustes') pintarEstado();
+  window.scrollTo(0, 0);
+}
+
 function prepararNavegacion() {
-  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
-    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('activa', x === b));
-    document.querySelectorAll('.vista').forEach((v) => v.classList.toggle('activa', v.id === b.dataset.vista));
-    if (b.dataset.vista === 'vista-ajustes') pintarEstado();
-    window.scrollTo(0, 0);
-  }));
+  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => irAVista(b.dataset.vista)));
   $('#sel-mes').addEventListener('change', pintarTodo);
 
   document.addEventListener('click', async (e) => {
@@ -435,6 +480,7 @@ async function iniciar() {
   prepararAlta();
   prepararDictado();
   prepararBorrado();
+  prepararEdicion();
   prepararNavegacion();
 
   pedirPersistencia().then(pintarEstado);
