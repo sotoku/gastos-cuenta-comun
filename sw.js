@@ -1,6 +1,6 @@
 // Service worker: cachea toda la app para uso sin conexión.
 // Al cambiar cualquier archivo, sube VERSION para que los móviles se actualicen.
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.3.0';
 const CACHE = 'gastos-' + VERSION;
 const ARCHIVOS = [
   './',

@@ -2,10 +2,11 @@
 /* Gastos cuenta común — PWA sin dependencias (salvo SheetJS local para el .xlsx).
  * Los datos viven en IndexedDB del propio móvil. */
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const DB_NAME = 'gastos-cuenta-comun';
 const DB_VERSION = 1;
 const DIAS_AVISO_COPIA = 30;
+const PAGADORES = ['Jose', 'Patricia'];
 
 // ---------- Utilidades ----------
 const $ = (sel) => document.querySelector(sel);
@@ -123,11 +124,30 @@ async function recargar() {
   pintarTodo();
 }
 
+// ---------- Pagador (opcional) ----------
+function leerPagador() {
+  const r = document.querySelector('input[name=pagador]:checked');
+  return r && PAGADORES.includes(r.value) ? r.value : '';
+}
+function ponerPagador(pagador, recuperado) {
+  document.querySelectorAll('input[name=pagador]').forEach((r) => { r.checked = r.value === (pagador || ''); });
+  $('#recuperado').checked = !!recuperado;
+  $('#fila-recuperado').hidden = !pagador;
+}
+/** Añade o quita los campos pagadoPor/recuperado según haya pagador. */
+function conPagador(g, pagador, recuperado) {
+  const { pagadoPor, recuperado: _r, ...resto } = g;
+  return pagador ? { ...resto, pagadoPor: pagador, recuperado: !!recuperado } : resto;
+}
+
 // ---------- Alta ----------
 function prepararAlta() {
   const form = $('#form-alta');
   const imp = $('#importe'), con = $('#concepto'), fec = $('#fecha');
   fec.value = hoyISO();
+  document.querySelectorAll('input[name=pagador]').forEach((r) => r.addEventListener('change', () => {
+    $('#fila-recuperado').hidden = !leerPagador();
+  }));
 
   imp.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); con.focus(); }
@@ -144,9 +164,11 @@ function prepararAlta() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { err.textContent = 'Fecha no válida.'; fec.focus(); return; }
 
     const original = editandoId && gastos.find((g) => g.id === editandoId);
-    const gasto = original
+    const pagador = leerPagador();
+    const base = original
       ? { ...original, importe, concepto, fecha } // mismo id y fecha de creación
       : { id: uuid(), importe, concepto, fecha, creado: Date.now() };
+    const gasto = conPagador(base, pagador, pagador && $('#recuperado').checked);
     const boton = form.querySelector('button[type=submit]');
     boton.disabled = true;
     try {
@@ -175,6 +197,7 @@ function iniciarEdicion(id) {
   $('#importe').value = g.importe.toFixed(2).replace('.', ',');
   $('#concepto').value = g.concepto;
   $('#fecha').value = g.fecha;
+  ponerPagador(g.pagadoPor, g.recuperado);
   $('#error-alta').textContent = '';
   $('#btn-guardar').textContent = 'Guardar cambios';
   $('#btn-cancelar-edicion').hidden = false;
@@ -187,6 +210,7 @@ function iniciarEdicion(id) {
 function salirEdicion() {
   editandoId = null;
   $('#importe').value = ''; $('#concepto').value = ''; $('#fecha').value = hoyISO();
+  ponerPagador('', false);
   $('#error-alta').textContent = '';
   $('#btn-guardar').textContent = 'Guardar';
   $('#btn-cancelar-edicion').hidden = true;
@@ -250,6 +274,15 @@ function itemGasto(g) {
   li.querySelector('.concepto').textContent = g.concepto;
   li.querySelector('.fecha').textContent = fechaCorta(g.fecha);
   li.querySelector('.importe').textContent = fmtEuro.format(g.importe);
+  if (g.pagadoPor) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip-pagador' + (g.recuperado ? ' recuperado' : '');
+    chip.dataset.id = g.id;
+    chip.textContent = `${g.pagadoPor} · ${g.recuperado ? 'recuperado ✓' : 'pendiente'}`;
+    chip.setAttribute('aria-label', `Pagado por ${g.pagadoPor}, ${g.recuperado ? 'recuperado' : 'pendiente de recuperar'}. Tocar para cambiar.`);
+    li.querySelector('.info').appendChild(chip);
+  }
   const b = li.querySelector('.btn-borrar');
   b.dataset.id = g.id;
   return li;
@@ -275,8 +308,39 @@ function pintarTodo() {
   pintarLista($('#lista-mes'), periodo);
   $('#vacio-mes').hidden = periodo.length > 0;
   $('#total-periodo').textContent = fmtEuro.format(redondear2(periodo.reduce((s, g) => s + g.importe, 0)));
+  pintarPendientes(periodo);
   $('#st-num').textContent = String(gastos.length);
   pintarAvisoCopia();
+}
+
+function pintarPendientes(periodo) {
+  const conPagadorEnPeriodo = periodo.some((g) => g.pagadoPor);
+  $('#resumen-pendiente').hidden = !conPagadorEnPeriodo;
+  const pendiente = (p) => redondear2(periodo.filter((g) => g.pagadoPor === p && !g.recuperado).reduce((s, g) => s + g.importe, 0));
+  $('#pend-jose').textContent = fmtEuro.format(pendiente('Jose'));
+  $('#pend-patricia').textContent = fmtEuro.format(pendiente('Patricia'));
+}
+
+// Tocar la etiqueta «Jose · pendiente» alterna el estado recuperado
+function prepararRecuperado() {
+  document.addEventListener('click', async (e) => {
+    const chip = e.target.closest('.chip-pagador');
+    if (!chip || chip.disabled) return;
+    const original = gastos.find((g) => g.id === chip.dataset.id);
+    if (!original || !original.pagadoPor) return;
+    const gasto = { ...original, recuperado: !original.recuperado };
+    chip.disabled = true;
+    try {
+      await db.guardar(gasto);
+      gastos = gastos.map((g) => (g.id === gasto.id ? gasto : g));
+      if (editandoId === gasto.id) $('#recuperado').checked = gasto.recuperado;
+      pintarTodo();
+      toast(gasto.recuperado ? `Recuperado por ${gasto.pagadoPor} ✓` : 'Marcado como pendiente');
+    } catch (ex) {
+      chip.disabled = false;
+      toast('No se pudo guardar: ' + ex.message, 3000);
+    }
+  });
 }
 
 // Borrado con doble confirmación (toque → «¿Borrar?» → toque)
@@ -336,20 +400,24 @@ async function exportarExcel() {
   if (!lista.length) { toast('No hay gastos que exportar', 2500); return; }
 
   const ws = {};
-  const cab = ['Fecha', 'Concepto', 'Importe'];
+  const cab = ['Fecha', 'Concepto', 'Importe', 'Pagado por', 'Recuperado'];
   cab.forEach((h, c) => { ws[XLSX.utils.encode_cell({ r: 0, c })] = { t: 's', v: h }; });
   lista.forEach((g, i) => {
     const r = i + 1;
     ws[XLSX.utils.encode_cell({ r, c: 0 })] = { t: 'n', v: serialExcel(g.fecha), z: 'dd/mm/yyyy' };
     ws[XLSX.utils.encode_cell({ r, c: 1 })] = { t: 's', v: g.concepto };
     ws[XLSX.utils.encode_cell({ r, c: 2 })] = { t: 'n', v: g.importe, z: '#,##0.00' };
+    if (g.pagadoPor) {
+      ws[XLSX.utils.encode_cell({ r, c: 3 })] = { t: 's', v: g.pagadoPor };
+      ws[XLSX.utils.encode_cell({ r, c: 4 })] = { t: 's', v: g.recuperado ? 'Sí' : 'No' };
+    }
   });
   const rTot = lista.length + 1;
   const total = redondear2(lista.reduce((s, g) => s + g.importe, 0));
   ws[XLSX.utils.encode_cell({ r: rTot, c: 1 })] = { t: 's', v: 'Total' };
   ws[XLSX.utils.encode_cell({ r: rTot, c: 2 })] = { t: 'n', v: total, f: `SUM(C2:C${rTot})`, z: '#,##0.00' };
-  ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rTot, c: 2 } });
-  ws['!cols'] = [{ wch: 12 }, { wch: 40 }, { wch: 12 }];
+  ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rTot, c: 4 } });
+  ws['!cols'] = [{ wch: 12 }, { wch: 40 }, { wch: 12 }, { wch: 12 }, { wch: 11 }];
 
   const wb = XLSX.utils.book_new();
   const nombreHoja = sel === 'todos' ? 'Gastos' : nombreMes(sel).slice(0, 31);
@@ -390,9 +458,11 @@ async function restaurar(file) {
   catch { toast('El archivo no es una copia válida', 3000); return; }
   const lista = Array.isArray(datos) ? datos : datos && datos.gastos;
   if (!Array.isArray(lista)) { toast('El archivo no contiene gastos', 3000); return; }
-  const validos = lista.filter(validarGasto).map((g) => ({
-    id: g.id, importe: g.importe, concepto: g.concepto, fecha: g.fecha, creado: g.creado
-  }));
+  const validos = lista.filter(validarGasto).map((g) => conPagador(
+    { id: g.id, importe: g.importe, concepto: g.concepto, fecha: g.fecha, creado: g.creado },
+    PAGADORES.includes(g.pagadoPor) ? g.pagadoPor : '',
+    g.recuperado === true
+  ));
   const invalidos = lista.length - validos.length;
   if (!confirm(`Se van a restaurar ${validos.length} gastos` +
     (invalidos ? ` (${invalidos} no válidos se ignorarán)` : '') +
@@ -481,6 +551,7 @@ async function iniciar() {
   prepararDictado();
   prepararBorrado();
   prepararEdicion();
+  prepararRecuperado();
   prepararNavegacion();
 
   pedirPersistencia().then(pintarEstado);

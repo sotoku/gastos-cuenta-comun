@@ -59,6 +59,17 @@
           <span>Fecha</span>
           <input id="fecha" name="fecha" type="date" required>
         </label>
+        <fieldset class="campo pagador">
+          <legend>Pagado de su cuenta por (opcional)</legend>
+          <div class="segmentado" role="radiogroup">
+            <label><input type="radio" name="pagador" value="" checked><span>Nadie</span></label>
+            <label><input type="radio" name="pagador" value="Jose"><span>Jose</span></label>
+            <label><input type="radio" name="pagador" value="Patricia"><span>Patricia</span></label>
+          </div>
+          <label class="check" id="fila-recuperado" hidden>
+            <input type="checkbox" id="recuperado"> <span>Ya lo ha recuperado de la cuenta común</span>
+          </label>
+        </fieldset>
         <p id="error-alta" class="error" role="alert"></p>
         <button type="submit" class="btn-principal" id="btn-guardar">Guardar</button>
         <button type="button" class="btn-secundario" id="btn-cancelar-edicion" hidden>Cancelar</button>
@@ -73,6 +84,11 @@
       <div class="barra-mes">
         <select id="sel-mes" aria-label="Mes"></select>
         <div class="total"><span>Total</span> <strong id="total-periodo">0,00 €</strong></div>
+      </div>
+      <div id="resumen-pendiente" class="resumen-pendiente" hidden>
+        <span class="titulo">Pendiente de recuperar</span>
+        <div><span>Jose</span> <strong id="pend-jose">0,00 €</strong></div>
+        <div><span>Patricia</span> <strong id="pend-patricia">0,00 €</strong></div>
       </div>
       <button type="button" class="btn-secundario" data-accion="excel">Exportar a Excel</button>
       <ul id="lista-mes" class="lista"></ul>

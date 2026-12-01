@@ -132,6 +132,36 @@ button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparen
 }
 .lista li.editando { background: var(--warn-bg); }
 .btn-borrar.confirmar { background: var(--danger); color: #fff; padding: 0 10px; font-weight: 650; font-size: .9rem; }
+fieldset.pagador { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.pagador legend { font-size: .85rem; color: var(--muted); font-weight: 600; padding: 0; margin-bottom: 4px; }
+.segmentado { display: flex; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card); }
+.segmentado label { flex: 1; position: relative; }
+.segmentado input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+.segmentado span {
+  display: flex; align-items: center; justify-content: center; min-height: 46px;
+  font-weight: 600; color: var(--muted); border-left: 1px solid var(--border);
+}
+.segmentado label:first-child span { border-left: 0; }
+.segmentado input:checked + span { background: var(--primary); color: var(--primary-text); }
+.segmentado input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: -3px; }
+.check { display: flex; align-items: center; gap: 10px; margin-top: 10px; min-height: 44px; }
+.check input { width: 24px; height: 24px; min-height: 0; padding: 0; accent-color: var(--primary); flex: none; }
+
+.chip-pagador {
+  margin-top: 3px; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 650;
+  border: 1px solid var(--warn-border); background: var(--warn-bg); color: var(--text);
+}
+.chip-pagador.recuperado { border-color: var(--primary); background: transparent; color: var(--primary); }
+
+.resumen-pendiente {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline;
+  margin-top: 10px; padding: 10px 12px; border-radius: var(--radius);
+  background: var(--warn-bg); border: 1px solid var(--warn-border);
+}
+.resumen-pendiente .titulo { width: 100%; font-size: .8rem; color: var(--muted); font-weight: 600; }
+.resumen-pendiente span { color: var(--muted); }
+.resumen-pendiente strong { font-variant-numeric: tabular-nums; }
+
 .vacio { color: var(--muted); text-align: center; margin-top: 24px; }
 
 .tarjeta {
